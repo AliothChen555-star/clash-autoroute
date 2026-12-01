@@ -3,7 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { ROOT, DATA_DIR, save: saveConfig } = require('./config');
+const { ROOT, DATA_DIR, PACKAGED, save: saveConfig } = require('./config');
 const { cleanDomain, mainDomain, isExcluded } = require('./domain');
 const { PROVIDER_RE } = require('./groups');
 const { RULE_LIST_PATH } = require('./rules');
@@ -16,7 +16,9 @@ const assets = new Map([
   ['/index.html', ['index.html', 'text/html']],
   ['/panel.css', ['panel.css', 'text/css']],
   ['/panel.js', ['panel.js', 'text/javascript']],
+  ['/favicon.ico', ['autoroute.ico', 'image/x-icon']],
 ]);
+if (PACKAGED) assets.set('/licenses.txt', ['licenses.txt', 'text/plain']);
 
 async function readBody(req) {
   const maxSize = 64 * 1024;
@@ -102,7 +104,8 @@ function startPanel(ctx) {
 
     if (m === 'GET' && assets.has(p)) {
       const [file, type] = assets.get(p);
-      return send(res, 200, fs.readFileSync(path.join(ROOT, 'web', file)), `${type}; charset=utf-8`);
+      const body = PACKAGED ? Buffer.from(require('node:sea').getRawAsset(file)) : fs.readFileSync(path.join(ROOT, 'web', file));
+      return send(res, 200, body, type.startsWith('text/') ? `${type}; charset=utf-8` : type);
     }
     if (m === 'GET' && p.startsWith(RULE_LIST_PATH)) {
       const name = p.slice(RULE_LIST_PATH.length);

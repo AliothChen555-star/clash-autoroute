@@ -10,7 +10,11 @@ Clash AutoRoute 给 **Windows 上的 Clash Verge Rev（mihomo）** 增加按域�
 
 ### 1. 启动本机面板
 
-需要 Windows、Node.js **20 或以上**，以及正在运行、已应用订阅的 Clash Verge Rev。在 PowerShell 下载源码并安装依赖。
+**Windows x64 单文件版**已内置运行时和面板。将 `Clash-AutoRoute.exe` 下载到一个可写的固定文件夹，双击即可在默认浏览器打开面板。程序在 Windows 托盘运行，再次双击会打开已运行的实例。[下载 Windows 版](https://github.com/AliothChen555-star/clash-autoroute/releases/latest)
+
+配置、分流记录、备份和导出都在 EXE 旁的 `data/` 中。从源码版切换时，把 EXE 放在原项目目录，在托盘退出原服务后启动 EXE，即可继续使用已有记录。实际分流需要 Clash Verge Rev 正在运行，并已应用订阅。
+
+**从源码启动**需要 Node.js 20 或以上。在 PowerShell 下载源码并安装依赖。
 
 ```powershell
 git clone https://github.com/AliothChen555-star/clash-autoroute.git
@@ -30,7 +34,7 @@ npm.cmd ci
 2. 点击 **保存并写入扩展脚本**。程序会将原脚本备份到 `data/backup/`，并预建选中组所需的规则文件。界面显示「脚本已写入，待应用」时，继续下一步。
 3. 回到 Clash Verge Rev，在 **订阅** 页面重新应用当前订阅，确认代理模式为 **规则**。再回到面板点击 **检查接入状态**。
 
-![接入设置示例。选择代理组、写入扩展脚本和重新应用订阅三步排在左侧，脚本已写入后提示继续第 3 步。](docs/screenshots/setup.png)
+![接入设置。左侧引导选择代理组、写入扩展脚本和重新应用订阅，右侧列出规则匹配顺序。](docs/screenshots/setup.png)
 
 如果某个组显示「无可用显式成员」，可以选择一个在 mihomo 的 `proxies` 列表中写明成员的代理组。通过 `use`、`include-all` 等选项动态加入的成员不会单独成为 AutoRoute 候选。请选择在全局脚本执行时已经存在、且成员与最终运行配置一致的组。Clash Verge Rev 会在全局脚本之后运行订阅扩展。 [Clash Verge Rev 扩展配置与脚本](https://www.clashverge.dev/guide/extend.html) · [mihomo 代理组配置](https://wiki.metacubex.one/en/config/proxy-groups/)
 
@@ -40,22 +44,23 @@ npm.cmd ci
 2. 用一个流量确实经过 Clash 的应用打开网站。选择尚无 AutoRoute 记录、并且会落到 `MATCH` 兜底的域名。可以用 Clash Verge Rev 的「连接」页面查看命中的规则。命中大陆直连的流量由 mihomo 处理，可在连接详情里查看 `AutoRoute-Direct` 和 `DIRECT`。
 3. 测速成功后，在面板搜索该主域名。比如访问 `cdn.example.com`，记录会归到 `example.com`。截图里的域名、节点和延迟是演示数据。
 
-![域名分流示例。顶部显示自动分配就绪和三个接入检查点，列表显示域名、出口、延迟、状态以及锁定和详情按钮。](docs/screenshots/domain-routes.png)
+![域名分流。侧栏按出口汇总域名数，主表列出当前出口、延迟、分配状态和操作。](docs/screenshots/domain-routes.png)
 
 ## 日常怎么用
 
 | 想做什么 | 在哪里操作 | 会发生什么 |
 | --- | --- | --- |
+| 查看分到某条线路的域名 | 桌面侧栏的 **按出口查看**，或表格上方的 **全部出口** | 显示保存到该出口的记录。再次点侧栏中选中的出口会恢复完整列表。 |
 | 让程序继续挑出口 | 域名保持为「自动」，或点击 **解锁** | 近期使用的自动记录会连同直连一起复测，并在延迟改善达到阈值时切换。之前没有把直连纳入选路的活跃自动记录也会分批重测。 |
 | 固定当前出口 | 点列表里的 **锁定** | 保留该出口，复测可更新延迟。 |
-| 手动指定其他出口 | 打开 **详情**，选择出口后点 **切换并锁定** | 新出口写入规则集，记录进入锁定状态。 |
+| 手动指定其他出口 | 点主域名或 **详情**，在右侧选择出口后点 **切换并锁定** | 新出口写入规则集，记录进入锁定状态。 |
 | 手动加一个域名 | 点 **添加域名**，选出口后点 **添加并锁定** | 子域名会归并到主域名。已有记录从该行的「详情」修改。 |
 | 比较代理和直连 | **详情** → **重新测速** | 同时比较可用的代理和 `DIRECT（直连）`。自动记录用本轮测得更快的出口，锁定记录保留当前出口。 |
 | 为指定域名固定直连 | **添加域名** 或 **详情**，选择 **DIRECT（直连）** 并锁定 | 为该主域名写入直连分配，原有规则仍优先。节点端口范围有空位时，面板会额外提供直连选项。 |
 | 跳过某个域名的自动分流 | **接入设置** → **高级设置与移除脚本** → **排除域名** | 归并后的主域名退出 AutoRoute 规则集和导出范围，原记录保留。新连接按其余规则匹配。 |
 | 暂时停止自动分配 | 首页或托盘的 **暂停自动分配** | 落到兜底的新域名使用原出口，原有规则、已下发规则和大陆直连照常匹配。 |
 
-![域名详情示例。可以在最近测速结果中比较 DIRECT 直连和两个代理的延迟，已锁定的出口会保留。](docs/screenshots/domain-detail.png)
+![域名详情。右侧保留当前出口和最近测速结果，可以对照两个代理与 DIRECT 的延迟，或切换并锁定出口。](docs/screenshots/domain-detail.png)
 
 「节点失效」表示保存的出口不在当前 AutoRoute 候选中。打开详情换一个出口即可保留该域名的锁定记录。列表的延迟是采样主机 HTTP/HTTPS 请求的测量值，命中数来自定期读取的连接快照。
 
@@ -132,6 +137,16 @@ npm.cmd test
 ```
 
 测试覆盖脚本注入和大陆直连优先级、三路并行测速、首选握手失败后的原出口回退、规则集回读和重试、复测结果的提交顺序以及 YAML 导出。用独立 mihomo 做端到端验收时，通过新连接的 `rulePayload` 核对实际命中的规则集。改动界面、行为或配置时，在同一批变更中同步维护本文件和 [AGENTS.md](AGENTS.md)。
+
+在 Windows x64 上，用 Node.js 20 或以上即可构建和单独测试发布版。首次构建会下载指定版本的官方 Node.js 运行时与许可证，校验 SHA-256 后缓存在 `build/toolchain/`。
+
+```powershell
+npm.cmd ci
+npm.cmd run build:win
+node test/run-packaged.js
+```
+
+生成的 `Clash-AutoRoute.exe` 位于项目根目录。`--background` 用于登录自启，只启动托盘和服务。单文件版的第三方许可随 EXE 内嵌，可在运行后访问 [本机许可清单](http://127.0.0.1:7898/licenses.txt)。
 
 ## 许可证
 

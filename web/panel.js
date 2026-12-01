@@ -98,6 +98,7 @@ function chinaDirectStatus(s) {
 }
 
 function presentation(s) {
+  if (!s && state.offline) return ['bad', '等待本机服务', '请启动 Clash AutoRoute，再刷新状态。'];
   if (!s) return ['neutral', '正在连接面板', '正在读取本机服务状态。'];
   if (!state.online) return ['bad', '本机面板连接中断', '请确认 Clash AutoRoute 正在运行，再刷新状态。'];
   if (!s.controllerOk) return ['bad', '等待 Clash 内核', '先打开 Clash Verge Rev 并应用当前订阅，再刷新状态。'];
@@ -128,7 +129,7 @@ function presentation(s) {
     return ['good', '自动分配就绪', '直连尚未加入测速。请确认节点端口有空余，并重写扩展脚本、重新应用订阅。'];
   }
   const direct = chinaDirectStatus(s);
-  return ['good', '自动分配就绪', direct || '访问一个会落到原兜底规则的新网站，测速成功后就能在下面看到域名和出口。'];
+  return ['good', '自动分配就绪', direct || (s.counts.total ? '域名规则集已同步至 Clash 内核。' : '访问一个会走原兜底规则的网站，即可看到第一条分配。')];
 }
 
 function checkedStep(id, textId, label, tone, index) {
@@ -143,12 +144,16 @@ function renderStatus() {
   $('route-light').dataset.tone = tone;
   setText('route-state', title);
   setText('route-note', description);
-  $('route-next').firstChild.nodeValue = tone === 'good' ? '查看接入设置 ' : '前往接入设置 ';
+  setText('route-next-label', tone === 'good' ? '查看接入设置' : '前往接入设置');
   note('setup-status', title, tone);
-  if (!s) {
-    if (state.offline) setText('route-state', '等待本机服务');
-    return;
-  }
+  if (!s) return;
+  setText('china-flow-note', s.controllerOk && s.scriptMatches
+    ? chinaDirectStatus(s) || '当前配置已关闭大陆直连。'
+    : '开启大陆直连并加载 GEO 数据后，命中的流量使用 DIRECT。');
+  const started = new Date(s.stats.startedAt);
+  setText('uptime', Number.isFinite(started.getTime()) ? '服务启动于 ' + started.toLocaleString('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  }) : '本机服务');
   const coreTone = !state.online ? 'neutral' : !s.controllerOk ? 'bad' : s.mode === 'rule' ? 'good' : 'warn';
   const core = !state.online ? '状态未知' : !s.controllerOk ? '未连接' : s.mode === 'rule' ? '规则模式' : '待确认规则模式';
   checkedStep('core-step', 'core-state', core, coreTone, '1');
@@ -164,7 +169,7 @@ function renderStatus() {
   setText('pause', s.paused ? '恢复自动分配' : '暂停自动分配');
 
   setText('total', s.counts.total);
-  setText('total-note', '自动 ' + s.counts.auto + ' / 已锁定 ' + s.counts.locked);
+  setText('total-note', '自动 ' + s.counts.auto + '　已锁定 ' + s.counts.locked);
   setText('group', s.targetGroup || '未选择');
   $('group').title = s.targetGroup || '';
   const visibleGroup = s.scriptGroup && s.scriptGroup !== s.targetGroup ? '已写入 ' + s.scriptGroup : '';
@@ -182,6 +187,29 @@ function renderStatus() {
 
 function outletName(name) {
   return name === 'DIRECT' ? 'DIRECT（直连）' : name;
+}
+
+function renderOutletList() {
+  const counts = new Map();
+  for (const entry of state.entries) counts.set(entry.node, (counts.get(entry.node) || 0) + 1);
+  const outlets = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+  const list = $('outlet-list');
+  $('outlet-section').hidden = !outlets.length;
+  const key = JSON.stringify(outlets);
+  if (list.dataset.values !== key) {
+    const focused = list.contains(document.activeElement) && document.activeElement.dataset.node;
+    list.innerHTML = outlets.map(([node, count]) => {
+      const name = escapeText(outletName(node));
+      return '<li><button type="button" data-node="' + escapeText(node) + '" title="' + name + '，' + count + ' 条记录">'
+        + '<span class="outlet-name">' + name + '</span><span class="outlet-count">' + count + '</span>'
+        + '<meter aria-hidden="true" value="' + count + '" min="0" max="' + state.entries.length + '"></meter></button></li>';
+    }).join('');
+    list.dataset.values = key;
+    if (focused) Array.from(list.querySelectorAll('button')).find((button) => button.dataset.node === focused)?.focus({ preventScroll: true });
+  }
+  for (const button of list.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(state.view === 'routes' && button.dataset.node === $('filter-node').value));
+  }
 }
 
 function selectOptions(element, items, placeholder, selected = element.value) {
@@ -231,6 +259,7 @@ function render() {
   const names = new Set(state.status?.nodes.map((node) => node.name) || []);
   for (const entry of state.entries) names.add(entry.node);
   selectOptions($('filter-node'), [...names].sort((a, b) => a.localeCompare(b, 'zh-CN')).map((name) => ({ name })), '全部出口');
+  renderOutletList();
   if ($('add-dialog').open) selectOptions($('add-node'), state.status?.nodes || [], '选择出口');
   if (state.view === 'routes') renderEntries();
   if (state.view === 'events') renderEvents();
@@ -247,10 +276,12 @@ function refresh() {
       state.offline = false;
       state.status = status;
       state.entries = entries;
+      setText('sync-stamp', '上次同步 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }));
       note('connection-alert', '');
     } catch {
       state.online = false;
       state.offline = true;
+      setText('sync-stamp', '同步中断');
       note('connection-alert', state.status
         ? '本机服务暂时无法连接，下方记录来自上次同步。'
         : '本机服务暂时无法连接。请启动 Clash AutoRoute，然后刷新状态。');
@@ -316,13 +347,13 @@ function entryRow(entry) {
     : '<span>' + (entry.testedAt ? '未测通' : '未测速') + '</span>';
   const lockDisabled = !state.online || (!locked && (!entry.valid || entry.excluded));
   return '<tr role="row" data-domain="' + domain + '">'
-    + '<td role="cell"><span class="domain">' + domain + '</span><span class="row-note">' + relativeTime(entry.lastSeen) + '</span></td>'
+    + '<td role="cell"><button class="domain" type="button" data-entry-action="domain">' + domain + '</button><span class="row-note">' + relativeTime(entry.lastSeen) + '</span></td>'
     + '<td role="cell" data-label="出口">' + node + '<span class="row-note">' + noteText + '</span></td>'
     + '<td role="cell" class="latency" data-label="最近延迟">' + delay + '</td>'
     + '<td role="cell"><span class="tag" data-tone="' + tag.tone + '">' + tag.label + '</span></td>'
     + '<td role="cell" class="end"><div class="row-actions">'
-    + '<button class="secondary" data-entry-action="lock" type="button"' + (lockDisabled ? ' disabled' : '') + '>'
-    + (locked ? '解锁' : '锁定') + '</button><button class="secondary" data-entry-action="detail" type="button">详情</button>'
+    + '<button class="row-action" data-entry-action="lock" type="button"' + (lockDisabled ? ' disabled' : '') + '>'
+    + (locked ? '解锁' : '锁定') + '</button><button class="row-action detail-link" data-entry-action="detail" type="button">详情<span aria-hidden="true"> ›</span></button>'
     + '</div></td></tr>';
 }
 
@@ -340,7 +371,7 @@ function renderEntries(force = false) {
     if (filter === 'invalid') return entryTag(entry).label === '节点失效';
     return !filter || entry.state === filter;
   }).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0) || a.domain.localeCompare(b.domain));
-  setText('visible-count', state.status ? visible.length + ' 条记录' : '—');
+  setText('visible-count', state.status ? (filtered ? '筛选结果 ' : '共 ') + visible.length + ' 条' : '—');
   $('table-region').hidden = !visible.length;
   $('empty').hidden = Boolean(visible.length);
   $('clear-filters').hidden = !filtered;
@@ -464,6 +495,7 @@ function renderDetail() {
   const entry = selectedEntry();
   if (!entry) {
     setText('detail-note', '这条域名记录已删除。');
+    setText('probe-note', '');
     $('delay-list').replaceChildren();
     $('node-form').hidden = true;
     return;
@@ -485,10 +517,13 @@ function renderDetail() {
     setText('probe-note', '点击「重新测速」比较各出口和直连的延迟。');
   }
 
+  const maxDelay = delays.reduce((max, [, delay]) => Number.isFinite(delay) ? Math.max(max, delay) : max, 1);
   const html = delays.map(([node, delay]) => {
     const current = node === entry.node;
-    return '<li' + (current ? ' class="current"' : '') + '><span>' + escapeText(outletName(node))
-      + (current ? ' <small>已选</small>' : '') + '</span><span class="latency">'
+    const bar = Number.isFinite(delay)
+      ? '<meter aria-hidden="true" min="0" max="' + maxDelay + '" value="' + delay + '"></meter>' : '';
+    return '<li' + (current ? ' class="current"' : '') + '><span class="delay-name">' + escapeText(outletName(node))
+      + (current ? ' <small>当前出口</small>' : '') + '</span><span class="delay-track">' + bar + '</span><span class="latency">'
       + (Number.isFinite(delay) ? delay + ' <span>ms</span>' : '<span>未测通</span>') + '</span></li>';
   }).join('');
   if ($('delay-list').dataset.values !== html) {
@@ -588,10 +623,26 @@ $('pause').addEventListener('click', (event) => act(event.currentTarget, async (
 }, '修改自动分配状态失败'));
 
 $('search').addEventListener('input', () => renderEntries(true));
-for (const id of ['filter-state', 'filter-node']) $(id).addEventListener('change', () => renderEntries(true));
+for (const id of ['filter-state', 'filter-node']) $(id).addEventListener('change', () => {
+  renderEntries(true);
+  renderOutletList();
+});
+$('outlet-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-node]');
+  if (!button) return;
+  $('search').value = '';
+  $('filter-state').value = '';
+  $('filter-node').value = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.node;
+  if (state.view !== 'routes') location.hash = 'routes';
+  else {
+    renderEntries(true);
+    renderOutletList();
+  }
+});
 $('clear-filters').addEventListener('click', () => {
   for (const id of ['search', 'filter-state', 'filter-node']) $(id).value = '';
   renderEntries(true);
+  renderOutletList();
   $('search').focus();
 });
 $('entries').addEventListener('click', (event) => {
@@ -708,6 +759,11 @@ $('download').addEventListener('click', (event) => act(event.currentTarget, asyn
 for (const close of document.querySelectorAll('[data-close]')) {
   close.addEventListener('click', () => close.closest('dialog').close());
 }
+document.querySelector('.skip-link').addEventListener('click', (event) => {
+  event.preventDefault();
+  $(state.view + '-title').focus();
+});
+setText('local-host', location.host);
 addEventListener('hashchange', () => showView(true));
 showView();
 refresh();

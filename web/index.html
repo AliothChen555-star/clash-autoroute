@@ -8,18 +8,28 @@
   <script src="/panel.js" defer></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="masthead-inner">
+  <a class="skip-link" href="#workspace">跳到主要内容</a>
+  <aside class="rail">
       <a class="brand" href="#routes" aria-label="Clash AutoRoute 首页">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span><strong>Clash AutoRoute</strong><small>Clash Verge Rev 本机面板</small></span>
+        <span class="brand-symbol" aria-hidden="true"><i></i></span>
+        <span><strong>AutoRoute</strong><small>Clash Verge Rev</small></span>
       </a>
       <nav aria-label="面板导航">
-        <a href="#routes" aria-current="page">域名分流</a>
-        <a href="#setup">接入设置</a>
-        <a href="#events">运行事件</a>
+        <a href="#routes" aria-current="page"><i class="glyph routes-icon" aria-hidden="true"></i>域名分流</a>
+        <a href="#setup"><i class="glyph setup-icon" aria-hidden="true"></i>接入设置</a>
+        <a href="#events"><i class="glyph events-icon" aria-hidden="true"></i>运行事件</a>
       </nav>
-      <button id="refresh" class="secondary refresh" type="button"><span aria-hidden="true">↻</span> 刷新状态</button>
+      <section id="outlet-section" class="rail-outlets" aria-labelledby="outlet-title" hidden>
+        <h2 id="outlet-title">按出口查看</h2>
+        <ul id="outlet-list"></ul>
+      </section>
+      <div class="rail-host"><span class="host-icon" aria-hidden="true"></span><div><span>本机面板</span><code id="local-host"></code></div></div>
+  </aside>
+  <div class="workspace" id="workspace" tabindex="-1">
+  <header class="utility">
+    <span class="utility-label" id="uptime">本机服务</span>
+    <div class="sync"><span class="sync-stamp" id="sync-stamp">正在同步</span>
+      <button id="refresh" class="plain refresh" type="button"><span class="refresh-icon" aria-hidden="true">↻</span> 刷新状态</button>
     </div>
   </header>
 
@@ -30,17 +40,14 @@
       <div class="page-head">
         <div>
           <h1 id="routes-title" tabindex="-1">域名分流</h1>
-          <p>查看自动选出的出口，把常用域名锁定到指定节点。</p>
         </div>
         <button id="pause" class="secondary" type="button" disabled>暂停自动分配</button>
       </div>
 
       <section class="connection" aria-labelledby="route-state">
         <div class="connection-copy">
-          <div class="connection-label"><span id="route-light" class="light" data-tone="neutral"></span> 接入状态</div>
-          <h2 id="route-state">正在连接面板</h2>
+          <h2><span id="route-light" class="light" data-tone="neutral"></span><span id="route-state">正在连接面板</span></h2>
           <p id="route-note">正在读取本机服务状态。</p>
-          <a id="route-next" class="connection-link" href="#setup">查看接入设置 <span aria-hidden="true">›</span></a>
         </div>
         <ol class="connection-steps" aria-label="当前接入进度">
           <li>
@@ -59,30 +66,27 @@
             <span id="hook-state">检查中</span>
           </li>
         </ol>
+        <a id="route-next" class="connection-link" href="#setup"><span id="route-next-label">查看接入设置</span><span aria-hidden="true">›</span></a>
       </section>
 
       <dl class="summary" aria-label="分流概况">
-        <div><dt>域名记录</dt><dd id="total" class="number">—</dd><dd id="total-note" class="summary-note">等待同步</dd></div>
         <div><dt>目标代理组</dt><dd id="group">—</dd><dd id="group-note" class="summary-note">测速候选出口</dd></div>
         <div><dt>原兜底出口</dt><dd id="fallback">—</dd><dd class="summary-note">测速失败时使用</dd></div>
-        <div><dt>本次运行收到的连接</dt><dd id="hooked" class="number">—</dd><dd id="hooked-note" class="summary-note">首连由 AutoRoute 处理</dd></div>
+        <div><dt>本次接收首连</dt><dd id="hooked" class="number">—</dd><dd id="hooked-note" class="summary-note">等待同步</dd></div>
       </dl>
 
       <section class="surface records" aria-labelledby="records-title">
         <div class="surface-head">
-          <div>
-            <h2 id="records-title">域名记录</h2>
-            <p>自动记录可以复测换节点，锁定记录使用你选定的出口。</p>
-          </div>
+          <div class="record-heading"><h2 id="records-title">域名记录</h2><span id="total" class="count" aria-label="记录总数">—</span></div>
           <div class="actions">
             <button id="open-export" class="secondary" type="button" disabled>导出规则</button>
-            <button id="open-add" class="primary" type="button" disabled>＋ 添加域名</button>
+            <button id="open-add" class="primary" type="button" disabled><span aria-hidden="true">＋</span> 添加域名</button>
           </div>
         </div>
         <div class="filters">
           <label class="search">
             <span class="sr-only">搜索主域名或出口</span>
-            <input id="search" type="search" placeholder="搜索主域名或出口" autocomplete="off">
+            <input id="search" type="search" placeholder="搜索域名或出口" autocomplete="off" spellcheck="false">
           </label>
           <label><span class="sr-only">筛选状态</span>
             <select id="filter-state">
@@ -94,7 +98,6 @@
             </select>
           </label>
           <label><span class="sr-only">筛选出口</span><select id="filter-node"><option value="">全部出口</option></select></label>
-          <span id="visible-count" class="filter-count">—</span>
         </div>
         <div id="table-region" class="table-region" hidden>
           <table role="table">
@@ -105,11 +108,12 @@
           </table>
         </div>
         <div id="empty" class="empty">
-          <div class="empty-mark" aria-hidden="true">⌁</div>
+          <span class="empty-mark" aria-hidden="true"></span>
           <strong id="empty-title">正在读取域名记录</strong>
           <p id="empty-note">连接到本机服务后会显示记录。</p>
           <button id="clear-filters" class="secondary" type="button" hidden>清除筛选</button>
         </div>
+        <div class="records-foot"><span id="total-note">等待同步</span><span id="visible-count" class="filter-count">—</span></div>
       </section>
     </section>
 
@@ -117,7 +121,6 @@
       <div class="page-head">
         <div>
           <h1 id="setup-title" tabindex="-1">接入设置</h1>
-          <p>选好候选出口、写入扩展脚本，再回到 Clash Verge Rev 应用当前订阅。</p>
         </div>
         <span id="setup-status" class="tag" data-tone="neutral">检查中</span>
       </div>
@@ -159,10 +162,10 @@
         </section>
 
         <aside class="surface setup-aside" aria-labelledby="routing-title">
-          <h2 id="routing-title">连接走哪条规则？</h2>
+          <h2 id="routing-title">规则匹配顺序</h2>
           <dl class="routing-flow">
             <div><dt>命中原有规则</dt><dd>沿用 Clash Verge 里已有的分流规则。</dd></div>
-            <div><dt>识别为中国大陆流量</dt><dd>按 Clash 的 GeoSite 和 GeoIP 数据走直连。</dd></div>
+            <div><dt>识别为中国大陆流量</dt><dd id="china-flow-note">开启大陆直连并加载 GEO 数据后，命中的流量使用 DIRECT。</dd></div>
             <div><dt>命中 AutoRoute 记录</dt><dd>由 Clash 内核直接走表里的当前出口。</dd></div>
             <div><dt>首次落到兜底</dt><dd>比较候选出口的延迟。成功后记入域名记录，失败时用原兜底出口。</dd></div>
           </dl>
@@ -199,7 +202,7 @@
       <div class="page-head">
         <div>
           <h1 id="events-title" tabindex="-1">运行事件</h1>
-          <p>查看本次启动后的分配、回退和操作记录。历史日志在 <code>data/autoroute.log</code>。</p>
+          <p>显示本次启动后的最近事件。历史日志保存在 <code>data/autoroute.log</code>。</p>
         </div>
       </div>
       <section class="surface event-surface" aria-labelledby="recent-title">
@@ -209,6 +212,7 @@
       </section>
     </section>
   </main>
+  </div>
 
   <dialog id="add-dialog" aria-labelledby="add-title">
     <div class="dialog-head">
@@ -233,7 +237,7 @@
 
   <dialog id="detail-dialog" aria-labelledby="detail-title">
     <div class="dialog-head">
-      <div><h2 id="detail-title"></h2><p id="detail-note"></p></div>
+      <div><p class="detail-caption">域名详情</p><h2 id="detail-title"></h2><p id="detail-note"></p></div>
       <button type="button" class="icon-button" data-close aria-label="关闭">×</button>
     </div>
     <div class="dialog-body">

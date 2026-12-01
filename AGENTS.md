@@ -4,7 +4,7 @@
 
 ## 项目定位与行为
 
-- **平台与入口**。Windows 下的 Clash Verge Rev / mihomo 插件，使用 Node.js 20 及以上。命令行入口是 `npm start`，也可用 `start.bat` 或 `start-silent.vbs`。本机面板默认在 `http://127.0.0.1:7898/`。
+- **平台与入口**。Windows 下的 Clash Verge Rev / mihomo 插件。Windows x64 发布版为独立的 `Clash-AutoRoute.exe`，双击会启动或打开现有面板，`--background` 用于静默自启。源码版使用 Node.js 20 及以上，可通过 `npm start`、`start.bat` 或 `start-silent.vbs` 运行。本机面板默认在 `http://127.0.0.1:7898/`。
 - **规则优先级**。首条 `MATCH` 之前的已有规则先匹配。其后是大陆直连、AutoRoute 生成的域名规则集、QUIC、其他 UDP 和 TCP 兜底。首条 `MATCH` 之后的旧规则仍放在兜底之后。
 - **大陆直连和测速**。`directChina` 默认开启。安装时为 Clash 数据目录中存在的数据文件生成相应的 `GEOSITE,cn`、`GEOIP,CN` 规则，出口为只包含 `DIRECT` 的 `AutoRoute-Direct`。它们在 mihomo 内匹配，也优先于已下发的 AutoRoute 分配。已映射的 `DIRECT` 参与首连竞速、手动复测和后台自动改选。
 - **首连处理**。未匹配的 TCP 连接由 `AutoRoute-Hook`（本机 SOCKS5，默认 7899）暂持。程序经 mihomo 用目标组成员和 `DIRECT` 并发测试采样主机 HTTP/HTTPS 根地址，按首个成功结果和 `raceGraceMs` 竞速决定出口。同主域名并发首连共用测速，最多等 3.5 秒。首选本机 SOCKS 握手成功才保存分配。握手失败时，原 `MATCH` 出口只尝试一次，每次本机握手最多等 0.5 秒。测速失败、暂停或排除的域名也走原兜底。
@@ -18,6 +18,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `src/index.js` | 初始化配置、预建规则文件，启动 Hook、面板、托盘和定时任务。 |
+| `src/desktop.js`、`scripts/build-windows.mjs` | Windows EXE 入口、重复启动协调、打开默认浏览器，以及单文件构建和图标资源。 |
 | `src/config.js`、`src/store.js` | 读写 `data/config.json`、维护和持久化 `data/state.json`。 |
 | `src/mihomo.js`、`src/groups.js` | 命名管道 / HTTP 控制客户端，同步规则、节点端口、脚本版本、规则模式和兜底组状态。 |
 | `src/domain.js` | 基于 `tldts` 归并主域名，清洗域名输入和后缀匹配。 |
@@ -29,6 +30,7 @@
 | `web/index.html`、`web/panel.css`、`web/panel.js` | 中文操作界面、响应布局和交互，无需前端构建。 |
 | `src/tray.js`、`src/autostart.js`、`src/logger.js` | Windows 托盘、登录自启、控制台和本地日志。 |
 | `test/run-integration.js`、`test/run-regressions.js` | 集成和回归测试。 |
+| `test/run-packaged.js` | 将打包的 EXE 复制到独立目录，检查并发启动、内嵌资源、Verge 脚本可执行性和数据落盘。 |
 | `docs/screenshots/` | README 使用的演示截图（接入设置、域名分流、域名详情）。 |
 | `data/` | 运行数据与日志，以及生成的 `exports/`、`backup/`。 |
 
@@ -41,8 +43,11 @@
 5. **测速批次与 SOCKS5 首包**。手动重测取代同域名在途的后台批次，重复手动请求共用一次测速。首连和补测提交前校验批次、条目、排除设置、节点映射，并按暂停与锁定状态决定能否分配或换线。活跃旧自动记录按 `testedWithDirect` 标记分批补测。`socksConnect` 收到上游成功响应后暂停读流，交给 Hook 双向转发以保留响应首包。mihomo 在本机握手之后建立到目标的连接。
 6. **本机面板**。面板资源明确列在 `src/panel.js`，脚本和样式使用独立文件。服务端返回的域名、节点、事件和路径按文本渲染，控制器密钥不进入面板 JSON。保留托盘调用的暂停、恢复、批量锁定、导出和退出接口。
 7. **验收**。运行 `npm.cmd test`。涉及面板时检查首次接入、待重新应用、规则模式、记录编辑、导出和错误反馈。使用独立目录、端口和演示配置测试安装 / 卸载、运行时规则刷新和截图。核对后续新连接 `rulePayload` 与预期 provider 是否一致。
+8. **单文件版**。在 Windows x64 运行 `npm.cmd ci`、`npm.cmd run build:win` 和 `node test/run-packaged.js`。构建脚本固定 Windows x64 运行时版本和 SHA-256。面板文件同时列在服务端白名单和构建资源表。EXE 使用自身目录旁的 `data/`，源码版使用项目根目录的 `data/`。GitHub Release 提供根目录生成的 EXE。
 
 ## 变更记录
+
+- **2026-12-01（v0.2.0）**　调整为按出口筛选的域名工作台，域名详情在右侧对比各出口实测延迟。增加 Windows x64 单文件版、桌面启动与重复打开已有面板的支持。
 
 - **2026-11-19**　规则集改用本机 HTTP 来源，适配 Clash Verge 服务模式的独立运行目录，并增加内核回读和自动重试。首连确认本机握手后才保存分配，首选失败时回退原出口。后台结果不能覆盖同域名的手动重测。
 - **2026-11-18**　增加大陆 GeoSite / GeoIP 直连，让 `DIRECT` 参与自动竞速和复测，并支持手动锁定到直连。近期活跃的旧自动记录会分批补测直连。

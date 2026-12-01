@@ -3,7 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+const PACKAGED = process.getBuiltinModule?.('node:sea')?.isSea() === true;
+const ROOT = PACKAGED ? path.dirname(process.execPath) : path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
@@ -44,8 +45,7 @@ const DEFAULTS = {
   tray: true,
 };
 
-function load() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+function load({ initialize = true } = {}) {
   let user = {};
   if (fs.existsSync(CONFIG_FILE)) {
     try {
@@ -55,7 +55,7 @@ function load() {
     }
   }
   const cfg = { ...DEFAULTS, ...user };
-  if (!fs.existsSync(CONFIG_FILE)) save(cfg);
+  if (initialize && !fs.existsSync(CONFIG_FILE)) save(cfg);
   return cfg;
 }
 
@@ -63,7 +63,13 @@ function save(cfg) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const out = {};
   for (const k of Object.keys(DEFAULTS)) out[k] = cfg[k];
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(out, null, 2) + '\n', 'utf8');
+  const tmp = CONFIG_FILE + '.' + process.pid + '.tmp';
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(out, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmp, CONFIG_FILE);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 function healthHost(cfg) {
@@ -74,4 +80,4 @@ function healthHost(cfg) {
   }
 }
 
-module.exports = { load, save, healthHost, DEFAULTS, ROOT, DATA_DIR, CONFIG_FILE };
+module.exports = { load, save, healthHost, DEFAULTS, ROOT, DATA_DIR, CONFIG_FILE, PACKAGED };

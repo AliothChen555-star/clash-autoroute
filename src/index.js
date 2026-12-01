@@ -45,7 +45,11 @@ async function startApp(customCfg) {
 
   const hook = await startHook(cfg, engine, log);
   const ctx = { cfg, api, store, groups, rules, prober, engine, log, shutdown };
-  const panel = await startPanel(ctx);
+  const panel = await startPanel(ctx).catch((error) => {
+    hook.server.close();
+    log.close();
+    throw error;
+  });
   const tray = startTray(cfg, log);
 
   // 定时任务：同步节点映射、统计连接命中、定期复测与过期清理

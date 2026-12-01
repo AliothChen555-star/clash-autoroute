@@ -1,6 +1,6 @@
 {
   "name": "clash-autoroute",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Clash Verge Rev 插件：按代理组节点到域名的真实延迟，自动为未被规则命中的域名选择出口",
   "repository": {
@@ -10,6 +10,7 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "build:win": "node scripts/build-windows.mjs",
     "test": "node test/run-integration.js && node --test test/run-regressions.js"
   },
   "engines": {
@@ -19,5 +20,9 @@
   "dependencies": {
     "tldts": "^7.5.4",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "resedit": "3.1.1"
   }
 }

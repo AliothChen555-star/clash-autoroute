@@ -1,5 +1,7 @@
 /data/
 /node_modules/
+/build/
+/Clash-AutoRoute.exe
 /coverage/
 /.playwright-cli/
 .env
