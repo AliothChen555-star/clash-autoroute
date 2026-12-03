@@ -116,12 +116,13 @@ AutoRoute 把生成的规则保存在本机，mihomo 从 `127.0.0.1` 读取，�
 
 ## 常用配置
 
-首次运行生成 `data/config.json`。面板可配置目标代理组、排除域名和登录 Windows 后自动启动。下面的端口、测速阈值等需要编辑 JSON。编辑后重启 AutoRoute。若更改面板、Hook 或节点专用端口，还需要重新写入脚本并重新应用订阅。
+首次运行生成 `data/config.json`。面板可配置目标代理组、排除域名和登录 Windows 后自动启动。下面的端口、DNS 和测速阈值等需要编辑 JSON。编辑后重启 AutoRoute。更改端口或直连 DNS 后，还需要重新写入脚本并重新应用订阅。
 
 | 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
 | `targetGroup` | 首个含可用显式成员的组 | 指定参与自动选路的代理组。 |
 | `directChina` | `true` | 以 Clash 已有的 GEO 数据补充中国大陆直连规则。设为 `false` 后重启、重写脚本并重新应用订阅可关闭这两条补充规则。 |
+| `directDns` | `[]` | 指定 mihomo 为 `DIRECT` 出口解析域名时使用的 DNS 地址。空列表沿用 Clash 配置。 |
 | `panelPort` / `hookPort` | `7898` / `7899` | 本机面板端口与接收 TCP 首连的 SOCKS5 端口。 |
 | `listenerBase` / `listenerRange` | `7900` / `999` | 原出口的 SOCKS5 端口，以及其后预留给节点使用的端口数。 |
 | `probeTimeoutMs` / `raceGraceMs` | `3000` / `60` | 单节点测速超时和首个成功结果后的竞速等待时间，单位为毫秒。 |
@@ -130,13 +131,26 @@ AutoRoute 把生成的规则保存在本机，mihomo 从 `127.0.0.1` 读取，�
 | `exclude` | `[]` | 跳过 AutoRoute 分配与下发的主域名列表。 |
 | `controller` | `"auto"` | 自动发现 Clash Verge Rev 命名管道，也可配置 HTTP 控制地址。 |
 
+### 直连 DNS
+
+如果默认 DNS 经境外代理出站，直连访问也可能拿到远端 CDN 地址。开启 mihomo 的 DNS 后，可以在 `data/config.json` 指定直连解析器。在中国大陆使用时，可以填入以下两条阿里 DoH。
+
+```json
+"directDns": [
+  "https://223.5.5.5/dns-query#DIRECT",
+  "https://223.6.6.6/dns-query#DIRECT"
+]
+```
+
+重启 AutoRoute，在「接入设置」保存并写入扩展脚本，再在 Clash Verge Rev 重新激活当前订阅。它会为整个 mihomo 的 `DIRECT` 出口设置 `direct-nameserver`，直连测速也会使用它。已经选定直连时，这一步使用专用 DNS。默认 DNS、按域名设置的 DNS 和代理节点域名解析仍用于原来的环节。需要按 IP 判定路由时，内核可能在选定出口前查询默认 DNS。只提供目标 IP 的连接沿用该 IP。Clash Verge Rev 若启用了 DNS 覆盖，请核对「运行时订阅」里的 `direct-nameserver`。[mihomo 解析流程](https://wiki.metacubex.one/config/dns/diagram/) · [直连 DNS 配置](https://wiki.metacubex.one/config/dns/#direct-nameserver)
+
 ## 开发与验证
 
 ```powershell
 npm.cmd test
 ```
 
-测试覆盖脚本注入和大陆直连优先级、三路并行测速、首选握手失败后的原出口回退、规则集回读和重试、复测结果的提交顺序以及 YAML 导出。用独立 mihomo 做端到端验收时，通过新连接的 `rulePayload` 核对实际命中的规则集。改动界面、行为或配置时，在同一批变更中同步维护本文件和 [AGENTS.md](AGENTS.md)。
+测试覆盖脚本注入、直连 DNS 设置和大陆直连优先级、三路并行测速、首选握手失败后的原出口回退、规则集回读和重试、复测结果的提交顺序以及 YAML 导出。用独立 mihomo 做端到端验收时，通过新连接的 `rulePayload` 核对实际命中的规则集。改动界面、行为或配置时，在同一批变更中同步维护本文件和 [AGENTS.md](AGENTS.md)。
 
 在 Windows x64 上，用 Node.js 20 或以上即可构建和单独测试发布版。首次构建会下载指定版本的官方 Node.js 运行时与许可证，校验 SHA-256 后缓存在 `build/toolchain/`。
 

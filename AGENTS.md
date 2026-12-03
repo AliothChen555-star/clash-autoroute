@@ -7,6 +7,7 @@
 - **平台与入口**。Windows 下的 Clash Verge Rev / mihomo 插件。Windows x64 发布版为独立的 `Clash-AutoRoute.exe`，双击会启动或打开现有面板，`--background` 用于静默自启。源码版使用 Node.js 20 及以上，可通过 `npm start`、`start.bat` 或 `start-silent.vbs` 运行。本机面板默认在 `http://127.0.0.1:7898/`。
 - **规则优先级**。首条 `MATCH` 之前的已有规则先匹配。其后是大陆直连、AutoRoute 生成的域名规则集、QUIC、其他 UDP 和 TCP 兜底。首条 `MATCH` 之后的旧规则仍放在兜底之后。
 - **大陆直连和测速**。`directChina` 默认开启。安装时为 Clash 数据目录中存在的数据文件生成相应的 `GEOSITE,cn`、`GEOIP,CN` 规则，出口为只包含 `DIRECT` 的 `AutoRoute-Direct`。它们在 mihomo 内匹配，也优先于已下发的 AutoRoute 分配。已映射的 `DIRECT` 参与首连竞速、手动复测和后台自动改选。
+- **直连 DNS**。当 `directDns` 非空时，扩展脚本设置 mihomo 的 `direct-nameserver`，并令 `direct-nameserver-follow-policy` 为 `false`。这影响 mihomo 的 `DIRECT` 出口拨号和测速。路由判定阶段、代理配置和代理节点域名解析由原设置处理。留空时由 Clash 配置决定。改动需重启、重写脚本和重新应用订阅，然后核对实际运行配置。
 - **首连处理**。未匹配的 TCP 连接由 `AutoRoute-Hook`（本机 SOCKS5，默认 7899）暂持。程序经 mihomo 用目标组成员和 `DIRECT` 并发测试采样主机 HTTP/HTTPS 根地址，按首个成功结果和 `raceGraceMs` 竞速决定出口。同主域名并发首连共用测速，最多等 3.5 秒。首选本机 SOCKS 握手成功才保存分配。握手失败时，原 `MATCH` 出口只尝试一次，每次本机握手最多等 0.5 秒。测速失败、暂停或排除的域名也走原兜底。
 - **分配与热更新**。使用公共后缀列表将 `a.cdn.example.co.uk` 归并为 `example.co.uk`。规则文件原子替换到 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\autoroute\p<port>-<节点标识>.list`。mihomo 通过 `127.0.0.1:<panelPort>/api/rule-lists/<provider>` 直连读取，插件经 `PUT /providers/rules/<provider>` 刷新，并回读 `/providers/rules` 核对 `ruleCount`。后续同主域名的 TCP / UDP 由 mihomo 匹配已加载规则。未分配的 UDP 443 会被拒绝，其他未分配 UDP 走原出口。
 - **自动、锁定和排除**。`auto` 记录按延迟阈值在后台迁移。`locked` 记录保留所选节点，手动重测只更新测速数据。排除域名保留状态记录，从下发、复测和导出中移除。更换配置后失效的节点仍可在面板详情中更换。
@@ -47,6 +48,7 @@
 
 ## 变更记录
 
+- **2026-12-03**　新增 `directDns`，为 `DIRECT` 连接和直连测速指定独立的解析器。
 - **2026-12-01（v0.2.0）**　调整为按出口筛选的域名工作台，域名详情在右侧对比各出口实测延迟。增加 Windows x64 单文件版、桌面启动与重复打开已有面板的支持。
 
 - **2026-11-19**　规则集改用本机 HTTP 来源，适配 Clash Verge 服务模式的独立运行目录，并增加内核回读和自动重试。首连确认本机握手后才保存分配，首选失败时回退原出口。后台结果不能覆盖同域名的手动重测。

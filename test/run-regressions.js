@@ -128,6 +128,33 @@ test('大陆直连排在原有规则之后和 AutoRoute 分配之前', (t) => {
   assert.deepEqual(exported.rules, ['DOMAIN,custom.cn,A', 'DOMAIN-SUFFIX,saved.example,DIRECT', 'MATCH,Manual']);
 });
 
+test('启用直连 DNS 时单独设置 DIRECT 的解析器，保留原 DNS 配置', () => {
+  const upstream = ['https://223.5.5.5/dns-query#DIRECT', 'https://223.6.6.6/dns-query#DIRECT'];
+  const dns = {
+    enable: true,
+    'enhanced-mode': 'fake-ip',
+    nameserver: ['https://1.1.1.1/dns-query#Proxy'],
+    'proxy-server-nameserver': ['https://223.5.5.5/dns-query#DIRECT'],
+    'nameserver-policy': { '+.sample.example': 'https://8.8.8.8/dns-query#Proxy' },
+    'direct-nameserver': ['system'],
+    'direct-nameserver-follow-policy': true,
+  };
+  const profile = {
+    dns,
+    'proxy-groups': [{ name: 'Manual', type: 'select', proxies: ['A'] }],
+    rules: ['MATCH,Manual'],
+  };
+  const apply = (directDns, input = profile) => vm.runInNewContext(
+    renderBlock({ ...DEFAULTS, targetGroup: 'Manual', directDns }, ['A']) + '\nmain(profile)',
+    { profile: structuredClone(input) },
+  );
+
+  const configured = structuredClone(apply(upstream));
+  assert.deepEqual(configured.dns, { ...dns, 'direct-nameserver': upstream, 'direct-nameserver-follow-policy': false });
+  assert.deepEqual(structuredClone(apply(upstream, configured)), configured);
+  assert.deepEqual(apply([]).dns, dns);
+});
+
 test('首连同时竞速两个代理和直连，最快的直连可以成为出口', async (t) => {
   const dir = tempDir(t);
   const cfg = { ...DEFAULTS, vergeHome: dir };

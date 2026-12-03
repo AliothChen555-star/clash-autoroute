@@ -13,6 +13,8 @@ const DEFAULTS = {
   targetGroup: '',
   // 现有规则未命中时，使用 mihomo 的 GEO 数据让中国大陆流量直连
   directChina: true,
+  // DIRECT 出口的 DNS。留空时沿用 Clash 配置。
+  directDns: [],
   // 插件端口
   panelPort: 7898, // 本地面板
   hookPort: 7899, // mihomo 的 AutoRoute-Hook(socks5) 指向这里

@@ -33,7 +33,10 @@ async function run() {
     while (ports.size < 3) ports.add(await freePort());
     const [panelPort, hookPort, controllerPort] = ports;
     const url = `http://127.0.0.1:${panelPort}`;
-    const cfg = { panelPort, hookPort, controller: `http://127.0.0.1:${controllerPort}`, vergeHome: dir, targetGroup: 'Demo', tray: false };
+    const cfg = {
+      panelPort, hookPort, controller: `http://127.0.0.1:${controllerPort}`,
+      vergeHome: dir, targetGroup: 'Demo', directDns: ['system'], tray: false,
+    };
     fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify(cfg));
     const profile = { 'proxy-groups': [{ name: 'Demo', type: 'select', proxies: ['Sample'] }], rules: ['MATCH,Demo'] };
     fs.writeFileSync(path.join(dir, 'clash-verge.yaml'), JSON.stringify(profile));
@@ -64,6 +67,8 @@ async function run() {
     const routed = vm.runInNewContext(script.block + '\nmain(profile)', { profile });
     assert(routed.rules.includes('MATCH,AutoRoute-Fallback'));
     assert(routed.listeners.some((listener) => listener.proxy === 'DIRECT'));
+    assert.deepEqual([...routed.dns['direct-nameserver']], cfg.directDns);
+    assert.equal(routed.dns['direct-nameserver-follow-policy'], false);
     await fetch(url + '/api/quit', { method: 'POST' });
     assert.deepEqual(await Promise.race([Promise.all([first, second]), wait(5000, null, { ref: false })]), [0, 0]);
     assert(fs.existsSync(path.join(data, 'state.json')));

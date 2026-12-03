@@ -148,6 +148,14 @@ function __autoroute_apply(config) {
   config.listeners = listeners;
   config['rule-providers'] = providers;
 
+  if (C.directDns) {
+    var dns = config.dns || {};
+    dns['direct-nameserver'] = C.directDns.slice();
+    // DIRECT 已经选定，此时使用专用解析器，避免匹配到原有的境外 DNS 策略。
+    dns['direct-nameserver-follow-policy'] = false;
+    config.dns = dns;
+  }
+
   // 用户规则 → 大陆直连 → 分配规则集 → QUIC 拒绝 → 其他 UDP 兜底 → TCP 兜底
   added.push('AND,((NETWORK,udp),(DST-PORT,443)),AutoRoute-QUIC');
   added.push('NETWORK,udp,' + udpGroup);
@@ -171,6 +179,10 @@ function hasGeoData(cfg, name) {
 }
 
 function renderBlock(cfg, members, runtime) {
+  const directDns = cfg.directDns ?? [];
+  if (!Array.isArray(directDns) || directDns.some((server) => typeof server !== 'string' || !server.trim())) {
+    throw new Error('directDns 应为 DNS 地址列表。使用 [] 可沿用 Clash 配置。');
+  }
   const C = {
     targetGroup: cfg.targetGroup,
     hookPort: cfg.hookPort,
@@ -183,6 +195,7 @@ function renderBlock(cfg, members, runtime) {
     chinaGeoSite: false,
     chinaGeoIP: false,
   };
+  if (directDns.length) C.directDns = directDns.map((server) => server.trim());
   if (cfg.directChina !== false && runtime) {
     C.chinaGeoSite = hasGeoData(cfg, 'geosite.dat');
     C.chinaGeoIP = hasGeoData(cfg, runtime['geodata-mode'] === true ? 'geoip.dat' : 'Country.mmdb');

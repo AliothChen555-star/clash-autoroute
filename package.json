@@ -1,6 +1,6 @@
 {
   "name": "clash-autoroute",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Clash Verge Rev 插件：按代理组节点到域名的真实延迟，自动为未被规则命中的域名选择出口",
   "repository": {
